@@ -1,8 +1,8 @@
 server:
   port: 5007
 
-pig.mybatis.skip-table:
-  - pig_job_scheduled_tasks
+quartz:
+  enabled: true
 
 spring:
   application:

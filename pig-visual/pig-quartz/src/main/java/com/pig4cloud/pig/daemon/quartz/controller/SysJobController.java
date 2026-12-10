@@ -19,8 +19,8 @@ package com.pig4cloud.pig.daemon.quartz.controller;
 
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.github.kagkarlsson.scheduler.exceptions.TaskInstanceCurrentlyExecutingException;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.pig4cloud.pig.common.core.util.R;
 import com.pig4cloud.pig.common.excel.annotation.ResponseExcel;
@@ -34,13 +34,12 @@ import com.pig4cloud.pig.daemon.quartz.entity.SysJobLog;
 import com.pig4cloud.pig.daemon.quartz.service.SysJobLogService;
 import com.pig4cloud.pig.daemon.quartz.service.SysJobService;
 import com.pig4cloud.pig.daemon.quartz.util.RestTaskUrlValidator;
-import com.pig4cloud.pig.daemon.quartz.service.JobSchedules;
+import com.pig4cloud.pig.daemon.quartz.util.TaskUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
-import org.quartz.CronExpression;
-import org.springframework.transaction.annotation.Transactional;
+import org.quartz.Scheduler;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.*;
 
@@ -63,7 +62,9 @@ public class SysJobController {
 
 	private final SysJobLogService sysJobLogService;
 
-	private final JobSchedules schedules;
+	private final TaskUtil taskUtil;
+
+	private final Scheduler scheduler;
 
 	private final RestTaskUrlValidator restTaskUrlValidator;
 
@@ -121,9 +122,8 @@ public class SysJobController {
 		if (!isRestTaskUrlAllowed(sysJob)) {
 			return R.failed("REST任务地址未配置白名单或不在白名单中");
 		}
-		if (StrUtil.isBlank(sysJob.getCronExpression()) || !CronExpression.isValidExpression(sysJob.getCronExpression())) {
-			return R.failed("无效的 Cron 表达式");
-		}
+		// 初始化任务
+		taskUtil.addOrUpateJob(sysJob, scheduler);
 		sysJob.setJobStatus(PigQuartzEnum.JOB_STATUS_RELEASE.getType());
 		sysJob.setCreateBy(SecurityUtils.getUser().getUsername());
 		return R.ok(sysJobService.save(sysJob));
@@ -135,7 +135,6 @@ public class SysJobController {
 	 * @return R
 	 */
 	@SysLog("修改定时任务")
-	@Transactional
 	@PutMapping
 	@HasPermission("job_sys_job_edit")
 	@Operation(description = "修改定时任务")
@@ -143,16 +142,16 @@ public class SysJobController {
 		if (!isRestTaskUrlAllowed(sysJob)) {
 			return R.failed("REST任务地址未配置白名单或不在白名单中");
 		}
-		SysJob current = schedules.lock(sysJob.getJobId());
-		if (current == null || JobSchedules.isRunning(current)) {
-			return R.failed("请先暂停任务再修改");
-		}
-		if (StrUtil.isBlank(sysJob.getCronExpression()) || !CronExpression.isValidExpression(sysJob.getCronExpression())) {
-			return R.failed("无效的 Cron 表达式");
-		}
-		sysJob.setJobStatus(current.getJobStatus());
 		sysJob.setUpdateBy(SecurityUtils.getUser().getUsername());
-		return R.ok(sysJobService.updateById(sysJob));
+		SysJob querySysJob = this.sysJobService.getById(sysJob.getJobId());
+		if (PigQuartzEnum.JOB_STATUS_NOT_RUNNING.getType().equals(querySysJob.getJobStatus())) {
+			this.taskUtil.addOrUpateJob(sysJob, scheduler);
+			sysJobService.updateById(sysJob);
+		}
+		else if (PigQuartzEnum.JOB_STATUS_RELEASE.getType().equals(querySysJob.getJobStatus())) {
+			sysJobService.updateById(sysJob);
+		}
+		return R.ok();
 	}
 
 	/**
@@ -161,18 +160,19 @@ public class SysJobController {
 	 * @return R
 	 */
 	@SysLog("删除定时任务")
-	@Transactional
 	@DeleteMapping("/{id}")
 	@HasPermission("job_sys_job_del")
 	@Operation(description = "唯一标识查询定时任务，暂停任务才能删除")
 	public R removeById(@PathVariable Long id) {
-		SysJob job = schedules.lock(id);
-		if (job == null || JobSchedules.isRunning(job)) {
-			return R.failed("请先暂停任务再删除");
+		SysJob querySysJob = this.sysJobService.getById(id);
+		if (PigQuartzEnum.JOB_STATUS_NOT_RUNNING.getType().equals(querySysJob.getJobStatus())) {
+			this.taskUtil.removeJob(querySysJob, scheduler);
+			this.sysJobService.removeById(id);
 		}
-		schedules.cancel(JobSchedules.MANUAL, id);
-		schedules.cancel(JobSchedules.RECURRING, id);
-		return R.ok(sysJobService.removeById(id));
+		else if (PigQuartzEnum.JOB_STATUS_RELEASE.getType().equals(querySysJob.getJobStatus())) {
+			this.sysJobService.removeById(id);
+		}
+		return R.ok();
 	}
 
 	/**
@@ -184,8 +184,20 @@ public class SysJobController {
 	@HasPermission("job_sys_job_shutdown_job")
 	@Operation(description = "暂停全部定时任务")
 	public R shutdownJobs() {
-		schedules.changeAll(false);
-		return R.ok();
+		taskUtil.pauseJobs(scheduler);
+		long count = this.sysJobService.count(
+				new LambdaQueryWrapper<SysJob>().eq(SysJob::getJobStatus, PigQuartzEnum.JOB_STATUS_RUNNING.getType()));
+		if (count <= 0) {
+			return R.ok("无正在运行定时任务");
+		}
+		else {
+			// 更新定时任务状态条件，运行状态2更新为暂停状态2
+			this.sysJobService.update(
+					SysJob.builder().jobStatus(PigQuartzEnum.JOB_STATUS_NOT_RUNNING.getType()).build(),
+					new UpdateWrapper<SysJob>().lambda()
+						.eq(SysJob::getJobStatus, PigQuartzEnum.JOB_STATUS_RUNNING.getType()));
+			return R.ok("暂停成功");
+		}
 	}
 
 	/**
@@ -197,7 +209,11 @@ public class SysJobController {
 	@HasPermission("job_sys_job_start_job")
 	@Operation(description = "启动全部定时任务")
 	public R startJobs() {
-		schedules.changeAll(true);
+		// 更新定时任务状态条件，暂停状态3更新为运行状态2
+		this.sysJobService.update(SysJob.builder().jobStatus(PigQuartzEnum.JOB_STATUS_RUNNING.getType()).build(),
+				new UpdateWrapper<SysJob>().lambda()
+					.eq(SysJob::getJobStatus, PigQuartzEnum.JOB_STATUS_NOT_RUNNING.getType()));
+		taskUtil.startJobs(scheduler);
 		return R.ok();
 	}
 
@@ -210,7 +226,19 @@ public class SysJobController {
 	@HasPermission("job_sys_job_refresh_job")
 	@Operation(description = "刷新全部定时任务")
 	public R refreshJobs() {
-		schedules.restoreRunning();
+		sysJobService.list().forEach((sysjob) -> {
+			if (PigQuartzEnum.JOB_STATUS_RELEASE.getType().equals(sysjob.getJobStatus())
+					|| PigQuartzEnum.JOB_STATUS_DEL.getType().equals(sysjob.getJobStatus())) {
+				taskUtil.removeJob(sysjob, scheduler);
+			}
+			else if (PigQuartzEnum.JOB_STATUS_RUNNING.getType().equals(sysjob.getJobStatus())
+					|| PigQuartzEnum.JOB_STATUS_NOT_RUNNING.getType().equals(sysjob.getJobStatus())) {
+				taskUtil.addOrUpateJob(sysjob, scheduler);
+			}
+			else {
+				taskUtil.removeJob(sysjob, scheduler);
+			}
+		});
 		return R.ok();
 	}
 
@@ -220,16 +248,21 @@ public class SysJobController {
 	 * @return
 	 */
 	@SysLog("启动定时任务")
-	@Transactional
 	@PostMapping("/start-job/{id}")
 	@HasPermission("job_sys_job_start_job")
 	@Operation(description = "启动定时任务")
 	public R startJob(@PathVariable("id") Long jobId) {
-		SysJob job = schedules.lock(jobId);
-		if (job == null) {
-			return R.failed("任务不存在");
+		SysJob querySysJob = this.sysJobService.getById(jobId);
+		if (querySysJob != null && PigQuartzEnum.JOB_LOG_STATUS_FAIL.getType().equals(querySysJob.getJobStatus())) {
+			taskUtil.addOrUpateJob(querySysJob, scheduler);
 		}
-		return schedules.setRunning(job, true) ? R.ok() : R.failed("Cron 表达式无效或没有下一次执行时间");
+		else {
+			taskUtil.resumeJob(querySysJob, scheduler);
+		}
+		// 更新定时任务状态条件，暂停状态3更新为运行状态2
+		this.sysJobService
+			.updateById(SysJob.builder().jobId(jobId).jobStatus(PigQuartzEnum.JOB_STATUS_RUNNING.getType()).build());
+		return R.ok();
 	}
 
 	/**
@@ -238,15 +271,12 @@ public class SysJobController {
 	 * @return
 	 */
 	@SysLog("立刻执行定时任务")
-	@Transactional
 	@PostMapping("/run-job/{id}")
 	@HasPermission("job_sys_job_run_job")
 	@Operation(description = "立刻执行定时任务")
 	public R runJob(@PathVariable("id") Long jobId) {
-		if (schedules.lock(jobId) == null) {
-			return R.failed("任务不存在");
-		}
-		return schedules.runOnce(jobId) ? R.ok() : R.failed("任务已提交执行");
+		SysJob querySysJob = this.sysJobService.getById(jobId);
+		return TaskUtil.runOnce(scheduler, querySysJob) ? R.ok() : R.failed();
 	}
 
 	/**
@@ -254,16 +284,17 @@ public class SysJobController {
 	 * @return
 	 */
 	@SysLog("暂停定时任务")
-	@Transactional
 	@PostMapping("/shutdown-job/{id}")
 	@HasPermission("job_sys_job_shutdown_job")
 	@Operation(description = "暂停定时任务")
 	public R shutdownJob(@PathVariable("id") Long id) {
-		SysJob job = schedules.lock(id);
-		if (job == null) {
-			return R.failed("任务不存在");
-		}
-		schedules.setRunning(job, false);
+		SysJob querySysJob = this.sysJobService.getById(id);
+		// 更新定时任务状态条件，运行状态2更新为暂停状态3
+		this.sysJobService.updateById(SysJob.builder()
+			.jobId(querySysJob.getJobId())
+			.jobStatus(PigQuartzEnum.JOB_STATUS_NOT_RUNNING.getType())
+			.build());
+		taskUtil.pauseJob(querySysJob, scheduler);
 		return R.ok();
 	}
 
@@ -299,11 +330,6 @@ public class SysJobController {
 	@Operation(description = "导出任务")
 	public List<SysJob> export(SysJob sysJob) {
 		return sysJobService.list(Wrappers.query(sysJob));
-	}
-
-	@ExceptionHandler(TaskInstanceCurrentlyExecutingException.class)
-	public R<?> jobIsExecuting() {
-		return R.failed("任务正在执行，请在执行结束后再操作");
 	}
 
 	private boolean isRestTaskUrlAllowed(SysJob sysJob) {

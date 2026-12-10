@@ -26,13 +26,16 @@ import com.pig4cloud.pig.daemon.quartz.service.SysJobService;
 import com.pig4cloud.pig.daemon.quartz.support.QuartzExecutionMetadata;
 import com.pig4cloud.pig.daemon.quartz.support.QuartzProtectionSupport;
 import lombok.RequiredArgsConstructor;
+import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.quartz.CronTrigger;
+import org.quartz.Trigger;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Date;
+import java.util.Objects;
 
 /**
  * 定时任务执行工具类。
@@ -53,23 +56,36 @@ public class TaskInvokUtil {
 
 	private final QuartzProtectionSupport quartzProtectionSupport;
 
-	/** 在数据库任务被领取期间同步执行业务，并保留既有执行日志。 */
-	public void execute(SysJob sysJob, Instant scheduled, boolean manual) {
-		String fireId = (manual ? "manual-" : "cron-") + sysJob.getJobId() + "-" + scheduled.toEpochMilli();
-		QuartzExecutionMetadata executionMetadata = new QuartzExecutionMetadata(Date.from(scheduled), fireId);
-		SysJobLog sysJobLog = buildBaseJobLog(sysJob, executionMetadata);
-		if (!quartzProtectionSupport.tryAcquireFireDedupLock(sysJob, executionMetadata).isAcquired()) {
-			if (quartzProtectionSupport.shouldLogSkipped()) {
-				sysJobLog.setJobMessage(PigQuartzEnum.JOB_DEDUP_STATUS_DUPLICATE_FIRE.getDescription());
-				sysJobLog.setJobLogStatus(PigQuartzEnum.JOB_LOG_STATUS_SUCCESS.getType());
-				sysJobLog.setDedupStatus(PigQuartzEnum.JOB_DEDUP_STATUS_DUPLICATE_FIRE.getType());
-				publisher.publishEvent(new SysJobLogEvent(sysJobLog));
-			}
-			return;
-		}
+	/**
+	 * 使用兼容旧接口的方式执行定时任务。
+	 * @param sysJob 当前任务配置
+	 * @param trigger 当前触发器
+	 */
+	@SneakyThrows
+	public void invokMethod(SysJob sysJob, Trigger trigger) {
+		invokMethod(sysJob, trigger, QuartzExecutionMetadata.of(new Date(), null, trigger, "QUARTZ"));
+	}
 
-		long startTime = System.currentTimeMillis();
+	/**
+	 * 执行定时任务，并记录本次任务的日志与执行状态。
+	 * @param sysJob 当前任务配置，不允许为空
+	 * @param trigger 当前触发器，可为空
+	 * @param executionMetadata 当前调度的执行元数据，不允许为空
+	 */
+	@SneakyThrows
+	public void invokMethod(SysJob sysJob, Trigger trigger, QuartzExecutionMetadata executionMetadata) {
+		Objects.requireNonNull(sysJob, "sysJob must not be null");
+		Objects.requireNonNull(executionMetadata, "executionMetadata must not be null");
+
+		// 执行开始时间
+		long startTime;
+		// 执行结束时间
+		long endTime;
+		// 获取执行开始时间
+		startTime = System.currentTimeMillis();
+		// 更新定时任务表内的状态、执行时间、上次执行时间、下次执行时间等信息
 		SysJob updateSysjob = createUpdateJob(sysJob);
+		SysJobLog sysJobLog = buildBaseJobLog(sysJob, executionMetadata);
 		QuartzProtectionSupport.ProtectionLock runningLock = quartzProtectionSupport.tryAcquireRunningLock(sysJob);
 		try {
 			if (!runningLock.isAcquired()) {
@@ -89,20 +105,11 @@ public class TaskInvokUtil {
 			markFailure(sysJobLog, updateSysjob, e);
 		}
 		finally {
-			if (!manual) {
-				ZoneId zone = ZoneId.systemDefault();
-				if (sysJob.getStartTime() == null) {
-					updateSysjob.setStartTime(scheduled.atZone(zone).toLocalDateTime());
-				}
-				updateSysjob.setPreviousTime(scheduled.atZone(zone).toLocalDateTime());
-			}
-			sysJobLog.setExecuteTime(String.valueOf(System.currentTimeMillis() - startTime));
-			try {
-				publishLogAndUpdateJob(sysJobLog, updateSysjob);
-			}
-			finally {
-				releaseRunningLockIfNecessary(runningLock);
-			}
+			fillTriggerTimes(updateSysjob, trigger);
+			endTime = System.currentTimeMillis();
+			sysJobLog.setExecuteTime(String.valueOf(endTime - startTime));
+			publishLogAndUpdateJob(sysJobLog, updateSysjob);
+			releaseRunningLockIfNecessary(runningLock);
 		}
 	}
 
@@ -173,6 +180,22 @@ public class TaskInvokUtil {
 		sysJobLog.setJobLogStatus(PigQuartzEnum.JOB_LOG_STATUS_FAIL.getType());
 		sysJobLog.setExceptionInfo(StrUtil.sub(throwable.getMessage(), 0, 2000));
 		updateSysjob.setJobExecuteStatus(PigQuartzEnum.JOB_LOG_STATUS_FAIL.getType());
+	}
+
+	/**
+	 * 根据 Cron 触发器回填任务时间信息。
+	 * @param updateSysjob 当前任务状态更新对象
+	 * @param trigger 当前触发器，可为空
+	 */
+	private void fillTriggerTimes(SysJob updateSysjob, Trigger trigger) {
+		if (!(trigger instanceof CronTrigger)) {
+			return;
+		}
+		updateSysjob.setStartTime(trigger.getStartTime().toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime());
+		updateSysjob.setPreviousTime(
+				trigger.getPreviousFireTime().toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime());
+		updateSysjob
+			.setNextTime(trigger.getNextFireTime().toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime());
 	}
 
 	/**

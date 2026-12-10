@@ -356,7 +356,7 @@ INSERT INTO `sys_i18n` VALUES (12, 'router.codeGeneration', '代码生成', 'Cod
 INSERT INTO `sys_i18n` VALUES (13, 'router.terminalManagement', '终端管理', 'OAuth Clients', 'admin', '2023-02-24 10:21:45', '', NULL, '0');
 INSERT INTO `sys_i18n` VALUES (14, 'router.keyManagement', '密钥管理', 'Keys', 'admin', '2023-02-24 10:22:52', '', NULL, '0');
 INSERT INTO `sys_i18n` VALUES (15, 'router.tokenManagement', '令牌管理', 'Tokens', 'admin', '2023-02-24 10:23:22', '', NULL, '0');
-INSERT INTO `sys_i18n` VALUES (16, 'router.quartzManagement', '定时任务', 'Scheduled jobs', 'admin', '2023-02-24 10:24:32', '', NULL, '0');
+INSERT INTO `sys_i18n` VALUES (16, 'router.quartzManagement', 'Quartz管理', 'Quartz Jobs', 'admin', '2023-02-24 10:24:32', '', NULL, '0');
 INSERT INTO `sys_i18n` VALUES (17, 'router.metadataManagement', '元数据管理', 'Metadata', 'admin', '2023-02-24 10:25:11', '', NULL, '0');
 INSERT INTO `sys_i18n` VALUES (18, 'router.documentExtension', '文档扩展', 'Document Extension', 'admin', '2023-02-24 10:27:23', '', NULL, '0');
 INSERT INTO `sys_i18n` VALUES (19, 'router.fileManagement', '文件管理', 'Files', 'admin', '2023-02-24 10:28:44', '', NULL, '0');
@@ -534,7 +534,7 @@ INSERT INTO `sys_menu` VALUES (2503, '密钥删除', 'sys_social_details_del', N
 INSERT INTO `sys_menu` VALUES (2504, '密钥查看', 'sys_social_details_view', NULL, NULL, 2500, '1', '1', 2, '0', NULL, '1', ' ', '2018-05-15 21:35:18', ' ', '2020-03-24 08:57:23', '0');
 INSERT INTO `sys_menu` VALUES (2600, '令牌管理', NULL, '/admin/token/index', NULL, 2000, 'iconfont icon-lingpai', '1', 11, '0', NULL, '0', '', '2018-09-04 05:58:41', 'admin', '2023-02-16 15:28:28', '0');
 INSERT INTO `sys_menu` VALUES (2601, '令牌删除', 'sys_token_del', NULL, NULL, 2600, NULL, '1', 1, '0', NULL, '1', ' ', '2018-09-04 05:59:50', ' ', '2020-03-24 08:57:24', '0');
-INSERT INTO `sys_menu` VALUES (2800, '定时任务', NULL, '/tools/job-manage/index', NULL, 9910, 'iconfont icon-quartz', '1', 4, '0', NULL, '0', '', '2018-01-20 13:17:19', 'admin', '2023-11-27 14:52:53', '0');
+INSERT INTO `sys_menu` VALUES (2800, 'Quartz管理', NULL, '/tools/job-manage/index', NULL, 9910, 'iconfont icon-quartz', '1', 4, '0', NULL, '0', '', '2018-01-20 13:17:19', 'admin', '2023-11-27 14:52:53', '0');
 INSERT INTO `sys_menu` VALUES (2810, '任务新增', 'job_sys_job_add', NULL, NULL, 2800, '1', '1', 0, '0', NULL, '1', ' ', '2018-05-15 21:35:18', ' ', '2020-03-24 08:57:26', '0');
 INSERT INTO `sys_menu` VALUES (2820, '任务修改', 'job_sys_job_edit', NULL, NULL, 2800, '1', '1', 0, '0', NULL, '1', ' ', '2018-05-15 21:35:18', ' ', '2020-03-24 08:57:27', '0');
 INSERT INTO `sys_menu` VALUES (2830, '任务删除', 'job_sys_job_del', NULL, NULL, 2800, '1', '1', 0, '0', NULL, '1', ' ', '2018-05-15 21:35:18', ' ', '2020-03-24 08:57:28', '0');
@@ -1139,23 +1139,243 @@ SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- ----------------------------
--- 数据库调度队列
-CREATE TABLE IF NOT EXISTS pig_job_scheduled_tasks (
-    task_name VARCHAR(100) NOT NULL COMMENT '引擎任务类型',
-    task_instance VARCHAR(100) NOT NULL COMMENT '任务实例标识',
-    task_data MEDIUMBLOB COMMENT '序列化任务定义',
-    execution_time DATETIME(6) NOT NULL COMMENT '下次执行时间 UTC',
-    picked BOOLEAN NOT NULL COMMENT '是否已被节点领取',
-    picked_by VARCHAR(50) COMMENT '领取节点',
-    last_success DATETIME(6) COMMENT '最近成功时间 UTC',
-    last_failure DATETIME(6) COMMENT '最近失败时间 UTC',
-    consecutive_failures INT COMMENT '连续失败次数',
-    last_heartbeat DATETIME(6) COMMENT '最近心跳时间 UTC',
-    version BIGINT NOT NULL COMMENT '乐观锁版本',
-    PRIMARY KEY (task_name, task_instance),
-    INDEX scheduled_execution_idx (execution_time),
-    INDEX scheduled_heartbeat_idx (last_heartbeat)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='数据库调度任务';
+-- Table structure for qrtz_blob_triggers
+-- ----------------------------
+DROP TABLE IF EXISTS `qrtz_blob_triggers`;
+CREATE TABLE `qrtz_blob_triggers` (
+                                      `sched_name` varchar(120) CHARACTER SET utf8mb4  NOT NULL,
+                                      `trigger_name` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                      `trigger_group` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                      `blob_data` blob,
+                                      PRIMARY KEY (`sched_name`,`trigger_name`,`trigger_group`) USING BTREE,
+                                      CONSTRAINT `qrtz_blob_triggers_ibfk_1` FOREIGN KEY (`sched_name`, `trigger_name`, `trigger_group`) REFERENCES `qrtz_triggers` (`sched_name`, `trigger_name`, `trigger_group`) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ----------------------------
+-- Records of qrtz_blob_triggers
+-- ----------------------------
+BEGIN;
+COMMIT;
+
+-- ----------------------------
+-- Table structure for qrtz_calendars
+-- ----------------------------
+DROP TABLE IF EXISTS `qrtz_calendars`;
+CREATE TABLE `qrtz_calendars` (
+                                  `sched_name` varchar(120) CHARACTER SET utf8mb4  NOT NULL,
+                                  `calendar_name` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                  `calendar` blob NOT NULL,
+                                  PRIMARY KEY (`sched_name`,`calendar_name`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ----------------------------
+-- Records of qrtz_calendars
+-- ----------------------------
+BEGIN;
+COMMIT;
+
+-- ----------------------------
+-- Table structure for qrtz_cron_triggers
+-- ----------------------------
+DROP TABLE IF EXISTS `qrtz_cron_triggers`;
+CREATE TABLE `qrtz_cron_triggers` (
+                                      `sched_name` varchar(120) CHARACTER SET utf8mb4  NOT NULL,
+                                      `trigger_name` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                      `trigger_group` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                      `cron_expression` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                      `time_zone_id` varchar(80) CHARACTER SET utf8mb4  DEFAULT NULL,
+                                      PRIMARY KEY (`sched_name`,`trigger_name`,`trigger_group`) USING BTREE,
+                                      CONSTRAINT `qrtz_cron_triggers_ibfk_1` FOREIGN KEY (`sched_name`, `trigger_name`, `trigger_group`) REFERENCES `qrtz_triggers` (`sched_name`, `trigger_name`, `trigger_group`) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ----------------------------
+-- Records of qrtz_cron_triggers
+-- ----------------------------
+BEGIN;
+COMMIT;
+
+-- ----------------------------
+-- Table structure for qrtz_fired_triggers
+-- ----------------------------
+DROP TABLE IF EXISTS `qrtz_fired_triggers`;
+CREATE TABLE `qrtz_fired_triggers` (
+                                       `sched_name` varchar(120) CHARACTER SET utf8mb4  NOT NULL,
+                                       `entry_id` varchar(95) CHARACTER SET utf8mb4  NOT NULL,
+                                       `trigger_name` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                       `trigger_group` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                       `instance_name` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                       `fired_time` bigint NOT NULL,
+                                       `sched_time` bigint NOT NULL,
+                                       `priority` int NOT NULL,
+                                       `state` varchar(16) CHARACTER SET utf8mb4  NOT NULL,
+                                       `job_name` varchar(200) CHARACTER SET utf8mb4  DEFAULT NULL,
+                                       `job_group` varchar(200) CHARACTER SET utf8mb4  DEFAULT NULL,
+                                       `is_nonconcurrent` varchar(1) CHARACTER SET utf8mb4  DEFAULT NULL,
+                                       `requests_recovery` varchar(1) CHARACTER SET utf8mb4  DEFAULT NULL,
+                                       PRIMARY KEY (`sched_name`,`entry_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ----------------------------
+-- Records of qrtz_fired_triggers
+-- ----------------------------
+BEGIN;
+COMMIT;
+
+-- ----------------------------
+-- Table structure for qrtz_job_details
+-- ----------------------------
+DROP TABLE IF EXISTS `qrtz_job_details`;
+CREATE TABLE `qrtz_job_details` (
+                                    `sched_name` varchar(120) CHARACTER SET utf8mb4  NOT NULL,
+                                    `job_name` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                    `job_group` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                    `description` varchar(250) CHARACTER SET utf8mb4  DEFAULT NULL,
+                                    `job_class_name` varchar(250) CHARACTER SET utf8mb4  NOT NULL,
+                                    `is_durable` varchar(1) CHARACTER SET utf8mb4  NOT NULL,
+                                    `is_nonconcurrent` varchar(1) CHARACTER SET utf8mb4  NOT NULL,
+                                    `is_update_data` varchar(1) CHARACTER SET utf8mb4  NOT NULL,
+                                    `requests_recovery` varchar(1) CHARACTER SET utf8mb4  NOT NULL,
+                                    `job_data` blob,
+                                    PRIMARY KEY (`sched_name`,`job_name`,`job_group`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ----------------------------
+-- Records of qrtz_job_details
+-- ----------------------------
+BEGIN;
+COMMIT;
+
+-- ----------------------------
+-- Table structure for qrtz_locks
+-- ----------------------------
+DROP TABLE IF EXISTS `qrtz_locks`;
+CREATE TABLE `qrtz_locks` (
+                              `sched_name` varchar(120) CHARACTER SET utf8mb4  NOT NULL,
+                              `lock_name` varchar(40) CHARACTER SET utf8mb4  NOT NULL,
+                              PRIMARY KEY (`sched_name`,`lock_name`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ----------------------------
+-- Records of qrtz_locks
+-- ----------------------------
+BEGIN;
+COMMIT;
+
+-- ----------------------------
+-- Table structure for qrtz_paused_trigger_grps
+-- ----------------------------
+DROP TABLE IF EXISTS `qrtz_paused_trigger_grps`;
+CREATE TABLE `qrtz_paused_trigger_grps` (
+                                            `sched_name` varchar(120) CHARACTER SET utf8mb4  NOT NULL,
+                                            `trigger_group` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                            PRIMARY KEY (`sched_name`,`trigger_group`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ----------------------------
+-- Records of qrtz_paused_trigger_grps
+-- ----------------------------
+BEGIN;
+COMMIT;
+
+-- ----------------------------
+-- Table structure for qrtz_scheduler_state
+-- ----------------------------
+DROP TABLE IF EXISTS `qrtz_scheduler_state`;
+CREATE TABLE `qrtz_scheduler_state` (
+                                        `sched_name` varchar(120) CHARACTER SET utf8mb4  NOT NULL,
+                                        `instance_name` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                        `last_checkin_time` bigint NOT NULL,
+                                        `checkin_interval` bigint NOT NULL,
+                                        PRIMARY KEY (`sched_name`,`instance_name`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ----------------------------
+-- Records of qrtz_scheduler_state
+-- ----------------------------
+BEGIN;
+COMMIT;
+
+-- ----------------------------
+-- Table structure for qrtz_simple_triggers
+-- ----------------------------
+DROP TABLE IF EXISTS `qrtz_simple_triggers`;
+CREATE TABLE `qrtz_simple_triggers` (
+                                        `sched_name` varchar(120) CHARACTER SET utf8mb4  NOT NULL,
+                                        `trigger_name` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                        `trigger_group` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                        `repeat_count` bigint NOT NULL,
+                                        `repeat_interval` bigint NOT NULL,
+                                        `times_triggered` bigint NOT NULL,
+                                        PRIMARY KEY (`sched_name`,`trigger_name`,`trigger_group`) USING BTREE,
+                                        CONSTRAINT `QRTZ_SIMPLE_TRIGGERS_IBFK_1` FOREIGN KEY (`sched_name`, `trigger_name`, `trigger_group`) REFERENCES `qrtz_triggers` (`sched_name`, `trigger_name`, `trigger_group`) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ----------------------------
+-- Records of qrtz_simple_triggers
+-- ----------------------------
+BEGIN;
+COMMIT;
+
+-- ----------------------------
+-- Table structure for qrtz_simprop_triggers
+-- ----------------------------
+DROP TABLE IF EXISTS `qrtz_simprop_triggers`;
+CREATE TABLE `qrtz_simprop_triggers` (
+                                         `sched_name` varchar(120) CHARACTER SET utf8mb4  NOT NULL,
+                                         `trigger_name` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                         `trigger_group` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                         `str_prop_1` varchar(512) CHARACTER SET utf8mb4  DEFAULT NULL,
+                                         `str_prop_2` varchar(512) CHARACTER SET utf8mb4  DEFAULT NULL,
+                                         `str_prop_3` varchar(512) CHARACTER SET utf8mb4  DEFAULT NULL,
+                                         `int_prop_1` int DEFAULT NULL,
+                                         `int_prop_2` int DEFAULT NULL,
+                                         `long_prop_1` bigint DEFAULT NULL,
+                                         `long_prop_2` bigint DEFAULT NULL,
+                                         `dec_prop_1` decimal(13,4) DEFAULT NULL,
+                                         `dec_prop_2` decimal(13,4) DEFAULT NULL,
+                                         `bool_prop_1` varchar(1) CHARACTER SET utf8mb4  DEFAULT NULL,
+                                         `bool_prop_2` varchar(1) CHARACTER SET utf8mb4  DEFAULT NULL,
+                                         PRIMARY KEY (`sched_name`,`trigger_name`,`trigger_group`) USING BTREE,
+                                         CONSTRAINT `QRTZ_SIMPROP_TRIGGERS_IBFK_1` FOREIGN KEY (`sched_name`, `trigger_name`, `trigger_group`) REFERENCES `qrtz_triggers` (`sched_name`, `trigger_name`, `trigger_group`) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ----------------------------
+-- Records of qrtz_simprop_triggers
+-- ----------------------------
+BEGIN;
+COMMIT;
+
+-- ----------------------------
+-- Table structure for qrtz_triggers
+-- ----------------------------
+DROP TABLE IF EXISTS `qrtz_triggers`;
+CREATE TABLE `qrtz_triggers` (
+                                 `sched_name` varchar(120) CHARACTER SET utf8mb4  NOT NULL,
+                                 `trigger_name` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                 `trigger_group` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                 `job_name` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                 `job_group` varchar(200) CHARACTER SET utf8mb4  NOT NULL,
+                                 `description` varchar(250) CHARACTER SET utf8mb4  DEFAULT NULL,
+                                 `next_fire_time` bigint DEFAULT NULL,
+                                 `prev_fire_time` bigint DEFAULT NULL,
+                                 `priority` int DEFAULT NULL,
+                                 `trigger_state` varchar(16) CHARACTER SET utf8mb4  NOT NULL,
+                                 `trigger_type` varchar(8) CHARACTER SET utf8mb4  NOT NULL,
+                                 `start_time` bigint NOT NULL,
+                                 `end_time` bigint DEFAULT NULL,
+                                 `calendar_name` varchar(200) CHARACTER SET utf8mb4  DEFAULT NULL,
+                                 `misfire_instr` smallint DEFAULT NULL,
+                                 `job_data` blob,
+                                 PRIMARY KEY (`sched_name`,`trigger_name`,`trigger_group`) USING BTREE,
+                                 KEY `sched_name` (`sched_name`,`job_name`,`job_group`) USING BTREE,
+                                 CONSTRAINT `qrtz_triggers_ibfk_1` FOREIGN KEY (`sched_name`, `job_name`, `job_group`) REFERENCES `qrtz_job_details` (`sched_name`, `job_name`, `job_group`) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ----------------------------
+-- Records of qrtz_triggers
+-- ----------------------------
+BEGIN;
+COMMIT;
 
 -- ----------------------------
 -- Table structure for sys_job
@@ -1212,7 +1432,7 @@ CREATE TABLE `sys_job_log` (
                                `execute_time` varchar(30) CHARACTER SET utf8  DEFAULT NULL COMMENT '执行时间',
                                `exception_info` varchar(2000) CHARACTER SET utf8  DEFAULT '' COMMENT '异常信息',
                                `scheduled_fire_time` datetime DEFAULT NULL COMMENT '计划触发时间',
-                               `fire_instance_id` varchar(128) CHARACTER SET utf8 DEFAULT NULL COMMENT '任务触发实例ID',
+                               `fire_instance_id` varchar(128) CHARACTER SET utf8 DEFAULT NULL COMMENT 'Quartz触发实例ID',
                                `dedup_status` char(1) CHARACTER SET utf8 DEFAULT '0' COMMENT '去重状态（0正常执行 1同一触发点重复 2任务运行中跳过）',
                                `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
                                PRIMARY KEY (`job_log_id`) USING BTREE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='定时任务执行日志表';
