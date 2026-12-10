@@ -24,8 +24,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.pig4cloud.pig.admin.api.dto.ApiKeyCreateDTO;
 import com.pig4cloud.pig.admin.api.entity.SysApiKey;
 import com.pig4cloud.pig.admin.service.SysApiKeyService;
-import com.pig4cloud.pig.common.core.constant.CacheConstants;
-import com.pig4cloud.pig.common.core.constant.enums.YesNoEnum;
 import com.pig4cloud.pig.common.core.util.R;
 import com.pig4cloud.pig.common.log.annotation.SysLog;
 import com.pig4cloud.pig.common.security.annotation.HasPermission;
@@ -36,7 +34,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.*;
 
@@ -101,7 +98,7 @@ public class SysApiKeyController {
 	 * 更新 API Key 元数据
 	 * <p>
 	 * 仅允许修改 name、allowedIps、expiresAt、status，不可修改 apiKeyHash。 Service
-	 * 层校验归属权，并在更新后精确清除对应缓存。
+	 * 层校验归属权，并在更新时精确清除对应缓存。
 	 * @param apiKey 待更新字段（必须包含 id）
 	 */
 	@SysLog("更新API密钥")
@@ -126,7 +123,7 @@ public class SysApiKeyController {
 	/**
 	 * 管理员批量删除 API Key
 	 * <p>
-	 * 需要 admin_apikey_del 权限。Service 层逐条清除缓存后执行批量删除。
+	 * 需要 admin_apikey_del 权限。Service 层一次查询受影响 hash，批量删除时逐个清除缓存。
 	 * @param ids 待删除的 API Key 主键数组
 	 */
 	@SysLog("批量删除API密钥")
@@ -139,18 +136,14 @@ public class SysApiKeyController {
 	/**
 	 * 内部接口：根据 SHA-256 哈希值查询有效的 API Key
 	 * <p>
-	 * 仅供 pig-common-security 的 token 校验流程调用，不对外暴露。 结果会被 Spring Cache 缓存（key 为
-	 * hash），避免每次请求都查库。
+	 * 仅供 pig-common-security 的 token 校验流程在缓存未命中时调用，不对外暴露。 由 Service 层查询有效记录并回填共享缓存。
 	 * @param hash API Key 的 SHA-256 哈希值
 	 * @return 状态正常的 SysApiKey，不存在或已禁用时 data 为 null
 	 */
 	@Inner
 	@GetMapping("/inner/hash/{hash}")
-	@Cacheable(value = CacheConstants.API_KEY_DETAILS, key = "#hash", unless = "#result.data == null")
 	public R<SysApiKey> getByHash(@PathVariable String hash) {
-		return R.ok(apiKeyService.getOne(Wrappers.<SysApiKey>lambdaQuery()
-			.eq(SysApiKey::getApiKeyHash, hash)
-			.eq(SysApiKey::getStatus, YesNoEnum.NO.getCode())));
+		return R.ok(apiKeyService.getActiveByHash(hash));
 	}
 
 	/**

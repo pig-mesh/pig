@@ -112,31 +112,30 @@ public class PigCustomOpaqueTokenIntrospector implements OpaqueTokenIntrospector
 	}
 
 	/**
-	 * 处理 API-KEY 类型的 token 1. 计算 SHA-256 哈希 2. 查询 API-KEY 记录 3. 校验状态、过期时间、IP白名单 4.
-	 * 加载用户信息并返回
+	 * 处理 API-KEY 类型的 token 1. 计算 SHA-256 哈希 2. 优先读取共享缓存，未命中时由 UPMS 权威查询并回填 3.
+	 * 校验状态、过期时间、IP白名单 4. 加载用户信息并返回
 	 */
 	private OAuth2AuthenticatedPrincipal handleApiKeyToken(String token) {
 		String hash = sha256(token);
 
-		// 优先从缓存获取，避免远程调用
+		// 优先从共享缓存读取，正常命中无需远程调用；回填统一由 UPMS 权威查询侧负责，避免延迟响应写回旧值
 		CacheManager cacheManager = SpringContextHolder.getBean(CacheManager.class);
 		Cache cache = cacheManager.getCache(CacheConstants.API_KEY_DETAILS);
 		RemoteApiKeyService remoteApiKeyService = SpringContextHolder.getBean(RemoteApiKeyService.class);
 		SysApiKey apiKey = null;
-		if (cache != null && cache.get(hash) != null) {
-			apiKey = cache.get(hash, SysApiKey.class);
+		if (Objects.nonNull(cache)) {
+			Cache.ValueWrapper valueWrapper = cache.get(hash);
+			if (Objects.nonNull(valueWrapper) && valueWrapper.get() instanceof SysApiKey cachedApiKey) {
+				apiKey = cachedApiKey;
+			}
 		}
 
-		if (apiKey == null) {
+		if (Objects.isNull(apiKey)) {
 			R<SysApiKey> result = remoteApiKeyService.getByHash(hash);
-			if (result == null || result.getData() == null) {
+			if (Objects.isNull(result) || !result.isOk() || Objects.isNull(result.getData())) {
 				throw new InvalidBearerTokenException("Invalid API Key");
 			}
 			apiKey = result.getData();
-			// 回填缓存
-			if (cache != null) {
-				cache.put(hash, apiKey);
-			}
 		}
 
 		// 校验过期时间
