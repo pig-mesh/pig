@@ -40,17 +40,17 @@ public interface SysApiKeyService extends IService<SysApiKey> {
 	R<String> createApiKey(ApiKeyCreateDTO dto);
 
 	/**
-	 * 校验归属权，白名单更新字段，清除缓存
+	 * 校验归属权，白名单更新字段，精确清除缓存
 	 */
 	R<Void> updateApiKey(SysApiKey apiKey);
 
 	/**
-	 * 校验归属权，删除记录，清除缓存
+	 * 校验归属权，删除记录，精确清除缓存
 	 */
 	R<Void> deleteApiKey(Long id);
 
 	/**
-	 * 批量清除缓存后批量删除
+	 * 批量删除并逐个清除缓存
 	 */
 	R<Boolean> deleteBatchApiKey(Long[] ids);
 
@@ -58,6 +58,13 @@ public interface SysApiKeyService extends IService<SysApiKey> {
 	 * 管理员分页查询，按 username 模糊过滤
 	 */
 	R page(Page page, SysApiKey query);
+
+	/**
+	 * 按哈希查询有效的 API Key，命中时回填共享缓存
+	 * @param hash API Key 的 SHA-256 哈希值
+	 * @return 状态正常且未逻辑删除的 {@link SysApiKey}；入参为空白、记录不存在或已禁用时返回 {@code null}
+	 */
+	SysApiKey getActiveByHash(String hash);
 
 	/**
 	 * 精确清除指定 hash 的缓存
