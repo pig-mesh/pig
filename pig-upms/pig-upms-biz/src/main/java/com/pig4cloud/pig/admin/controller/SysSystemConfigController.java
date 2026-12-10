@@ -106,7 +106,7 @@ public class SysSystemConfigController {
 	 * @param ids 导出指定ID
 	 * @return excel 文件流
 	 */
-	@ResponseExcel
+	@ResponseExcel(exclude = SysSystemConfigEntity.Fields.configValue)
 	@GetMapping("/export")
 	@HasPermission("sys_message_export")
 	public List<SysSystemConfigEntity> export(SysSystemConfigEntity sysSystemConfig, Long[] ids) {

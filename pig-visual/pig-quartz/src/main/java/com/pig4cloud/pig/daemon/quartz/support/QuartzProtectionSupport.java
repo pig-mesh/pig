@@ -6,11 +6,8 @@ import com.pig4cloud.pig.daemon.quartz.config.QuartzProtectionProperties;
 import com.pig4cloud.pig.daemon.quartz.entity.SysJob;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import org.quartz.JobExecutionContext;
-import org.quartz.Trigger;
 import org.springframework.stereotype.Component;
 
-import java.util.Date;
 
 /**
  * Quartz 重复触发保护支撑组件。
@@ -45,24 +42,6 @@ public class QuartzProtectionSupport {
 	}
 
 	/**
-	 * 根据 Quartz 原始执行上下文构建统一元数据。
-	 * @param jobExecutionContext Quartz 原始执行上下文，不允许为空
-	 * @param trigger 当前触发器，可为空
-	 * @return 统一封装后的执行元数据
-	 */
-	public QuartzExecutionMetadata buildExecutionMetadata(JobExecutionContext jobExecutionContext, Trigger trigger) {
-		Date scheduledFireTime = jobExecutionContext.getScheduledFireTime();
-		if (scheduledFireTime == null) {
-			scheduledFireTime = jobExecutionContext.getFireTime();
-		}
-		if (scheduledFireTime == null) {
-			scheduledFireTime = new Date();
-		}
-		return QuartzExecutionMetadata.of(scheduledFireTime, jobExecutionContext.getFireInstanceId(), trigger,
-				"QUARTZ");
-	}
-
-	/**
 	 * 尝试获取“同一触发点去重锁”。
 	 * @param sysJob 当前任务配置，不允许为空
 	 * @param metadata 当前触发元数据，不允许为空
@@ -73,7 +52,7 @@ public class QuartzProtectionSupport {
 			return ProtectionLock.disabled();
 		}
 		String token = IdUtil.fastSimpleUUID();
-		String lockKey = FIRE_DEDUP_KEY_PREFIX + sysJob.getJobId() + ":" + metadata.scheduledFireTime().getTime();
+		String lockKey = FIRE_DEDUP_KEY_PREFIX + metadata.fireInstanceId();
 		boolean acquired = RedisUtils.getLock(lockKey, token, toExpireSeconds(properties.getFireDedupTtlSeconds()));
 		return new ProtectionLock(lockKey, token, acquired, false);
 	}

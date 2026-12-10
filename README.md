@@ -14,6 +14,12 @@
 - 当前开源版本保留认证、网关、用户权限、监控、代码生成和定时任务等核心能力，移除了商业版中的多租户、数据权限、动态路由、流程、支付、公众号、报表和移动端服务等扩展模块。
 - 提供 Docker Compose 本地编排，支持快速启动 MySQL、Redis、Nacos 和业务服务。
 
+### 定时任务
+
+定时任务由 db-scheduler 执行。单体和微服务共用管理接口，任务表和执行队列表由 [数据库初始化脚本](db/pig.sql) 创建。
+
+任务执行中可以暂停。当前执行结束后保留日志，后续周期停止。Cron 没有下一次执行时间时，任务会显示为暂停，修改表达式后可重新启动。节点故障后恢复使用原计划触发时间。已取得去重锁的触发可能被跳过，需结合业务状态判断是否补跑。
+
 ## 使用文档
 
 PIG 提供了完整的部署与开发文档：[docs.pig4cloud.com/open](https://docs.pig4cloud.com/open)，涵盖开发环境配置、服务端启动、前端运行、微服务部署和单体部署等关键步骤。
@@ -65,8 +71,8 @@ docker compose -f docker-compose-boot.yml build && docker compose -f docker-comp
 | Spring Cloud | 2026.0.0 |
 | Spring Cloud Alibaba | 2025.1.0.0 |
 | Spring Security OAuth2 Authorization Server | 7.2.0 |
-| MyBatis Plus | 3.5.18.1 |
-| Nacos Client | 3.2.4 |
+| MyBatis Plus | 3.5.19 |
+| Nacos Client | 3.3.1 |
 | Druid | 1.2.28 |
 | Vue | 3.5.45 |
 | Element Plus | 2.13.7 |

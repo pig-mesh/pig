@@ -174,7 +174,7 @@ public class SysClientController {
 	 * 导出所有客户端
 	 * @return excel
 	 */
-	@ResponseExcel
+	@ResponseExcel(exclude = SysOauthClientDetails.Fields.clientSecret)
 	@SysLog("导出excel")
 	@GetMapping("/export")
 	@HasPermission("sys_client_view")

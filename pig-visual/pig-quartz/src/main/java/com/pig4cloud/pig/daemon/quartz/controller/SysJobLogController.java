@@ -21,6 +21,7 @@ import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.pig4cloud.pig.common.core.util.R;
+import com.pig4cloud.pig.common.security.annotation.HasPermission;
 import com.pig4cloud.pig.daemon.quartz.entity.SysJobLog;
 import com.pig4cloud.pig.daemon.quartz.service.SysJobLogService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -53,10 +54,12 @@ public class SysJobLogController {
 	@GetMapping("/page")
 	@Operation(description = "分页定时任务日志查询")
 	public R getSysJobLogPage(Page page, SysJobLog sysJobLog) {
-		return R.ok(sysJobLogService.page(page, Wrappers.query(sysJobLog)));
+		return R.ok(sysJobLogService.page(page, Wrappers.lambdaQuery(sysJobLog)
+			.orderByDesc(SysJobLog::getCreateTime, SysJobLog::getJobLogId)));
 	}
 
 	@DeleteMapping
+	@HasPermission("sys_log_del")
 	@Operation(description = "批量删除日志")
 	public R deleteLogs(@RequestBody Long[] ids) {
 		return R.ok(sysJobLogService.removeBatchByIds(CollUtil.toList(ids)));

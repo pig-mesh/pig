@@ -23,6 +23,7 @@ import com.baomidou.mybatisplus.spring.activerecord.Model;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
+import lombok.experimental.FieldNameConstants;
 import lombok.EqualsAndHashCode;
 import java.time.LocalDateTime;
 
@@ -35,6 +36,7 @@ import java.time.LocalDateTime;
  * @since 2018-05-15
  */
 @Data
+@FieldNameConstants
 @Schema(description = "客户端信息")
 @EqualsAndHashCode(callSuper = true)
 public class SysOauthClientDetails extends Model<SysOauthClientDetails> {

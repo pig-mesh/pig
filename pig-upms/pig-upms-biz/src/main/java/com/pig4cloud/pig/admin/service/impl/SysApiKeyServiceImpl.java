@@ -20,7 +20,6 @@
 package com.pig4cloud.pig.admin.service.impl;
 
 import cn.hutool.core.codec.Base62;
-import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -31,17 +30,23 @@ import com.pig4cloud.pig.admin.mapper.SysApiKeyMapper;
 import com.pig4cloud.pig.admin.service.SysApiKeyService;
 import com.pig4cloud.pig.admin.service.SysUserService;
 import com.pig4cloud.pig.common.core.constant.CacheConstants;
+import com.pig4cloud.pig.common.core.constant.enums.YesNoEnum;
 import com.pig4cloud.pig.common.core.util.R;
 import com.pig4cloud.pig.common.security.util.SecurityUtils;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.Objects;
 
 /**
  * API密钥管理 Service 实现
@@ -60,6 +65,8 @@ public class SysApiKeyServiceImpl extends ServiceImpl<SysApiKeyMapper, SysApiKey
 	private static final int MAX_KEYS_PER_USER = 5;
 
 	private final SysUserService userService;
+
+	private final CacheManager cacheManager;
 
 	/**
 	 * 校验密码、数量上限，生成并持久化 API Key
@@ -96,9 +103,10 @@ public class SysApiKeyServiceImpl extends ServiceImpl<SysApiKeyMapper, SysApiKey
 	}
 
 	/**
-	 * 校验归属权，白名单更新字段，清除缓存
+	 * 校验归属权，白名单更新字段，在事务内清除对应缓存
 	 */
 	@Override
+	@Transactional(rollbackFor = Exception.class)
 	public R<Void> updateApiKey(SysApiKey apiKey) {
 		SysApiKey existing = this.getById(apiKey.getId());
 		if (existing == null || !existing.getUserId().equals(SecurityUtils.getUser().getId())) {
@@ -110,37 +118,46 @@ public class SysApiKeyServiceImpl extends ServiceImpl<SysApiKeyMapper, SysApiKey
 		update.setAllowedIps(apiKey.getAllowedIps());
 		update.setExpiresAt(apiKey.getExpiresAt());
 		update.setStatus(apiKey.getStatus());
-		this.updateById(update);
+		if (!this.updateById(update)) {
+			return R.failed("更新API密钥失败");
+		}
 		evictApiKeyCache(existing.getApiKeyHash());
 		return R.ok();
 	}
 
 	/**
-	 * 校验归属权，删除记录，清除缓存
+	 * 校验归属权，删除记录，在事务内清除对应缓存
 	 */
 	@Override
+	@Transactional(rollbackFor = Exception.class)
 	public R<Void> deleteApiKey(Long id) {
 		SysApiKey existing = this.getById(id);
 		if (existing == null || !existing.getUserId().equals(SecurityUtils.getUser().getId())) {
 			return R.failed("无权操作");
 		}
-		this.removeById(id);
+		if (!this.removeById(id)) {
+			return R.failed("删除API密钥失败");
+		}
 		evictApiKeyCache(existing.getApiKeyHash());
 		return R.ok();
 	}
 
 	/**
-	 * 批量清除缓存后批量删除
+	 * 批量删除并在事务内逐个清除缓存
 	 */
 	@Override
+	@Transactional(rollbackFor = Exception.class)
 	public R<Boolean> deleteBatchApiKey(Long[] ids) {
-		CollUtil.toList(ids).forEach(id -> {
-			SysApiKey existing = this.getById(id);
-			if (existing != null) {
-				evictApiKeyCache(existing.getApiKeyHash());
-			}
-		});
-		return R.ok(this.removeBatchByIds(CollUtil.toList(ids)));
+		List<Long> idList = Objects.isNull(ids) ? List.of() : Arrays.stream(ids).filter(Objects::nonNull).distinct().toList();
+		if (idList.isEmpty()) {
+			return R.failed(false, "删除API密钥失败");
+		}
+		List<SysApiKey> keys = this.listByIds(idList);
+		if (keys.isEmpty() || !this.removeBatchByIds(keys.stream().map(SysApiKey::getId).toList())) {
+			return R.failed(false, "删除API密钥失败");
+		}
+		keys.forEach(key -> evictApiKeyCache(key.getApiKeyHash()));
+		return R.ok(true);
 	}
 
 	/**
@@ -154,10 +171,33 @@ public class SysApiKeyServiceImpl extends ServiceImpl<SysApiKeyMapper, SysApiKey
 					.orderByDesc(SysApiKey::getCreateTime)));
 	}
 
+	/**
+	 * 按哈希查询有效的 API Key，命中时回填共享缓存
+	 * @param hash API Key 的 SHA-256 哈希值
+	 * @return 状态正常且未逻辑删除的 {@link SysApiKey}；入参为空白、记录不存在或已禁用时返回 {@code null}
+	 */
 	@Override
-	@CacheEvict(value = CacheConstants.API_KEY_DETAILS, key = "#hash")
+	public SysApiKey getActiveByHash(String hash) {
+		if (StrUtil.isBlank(hash)) {
+			return null;
+		}
+		SysApiKey apiKey = this.getOne(Wrappers.<SysApiKey>lambdaQuery()
+			.eq(SysApiKey::getApiKeyHash, hash)
+			.eq(SysApiKey::getStatus, YesNoEnum.NO.getCode()));
+		if (Objects.nonNull(apiKey)) {
+			apiKeyCache().put(hash, apiKey);
+		}
+		return apiKey;
+	}
+
+	@Override
 	public void evictApiKeyCache(String hash) {
-		// 缓存清除由 @CacheEvict 注解驱动
+		// 在事务提交前清除缓存，清理失败时数据库变更同步回滚
+		apiKeyCache().evict(hash);
+	}
+
+	private Cache apiKeyCache() {
+		return Objects.requireNonNull(cacheManager.getCache(CacheConstants.API_KEY_DETAILS), "API Key cache missing");
 	}
 
 	public static String sha256(String input) {

@@ -23,13 +23,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.util.Objects;
 
 /**
- * @author frwcloud 异步监听定时任务日志事件
+ * @author frwcloud 记录定时任务执行日志
  */
 @Slf4j
 @Service
@@ -38,7 +37,6 @@ public class SysJobLogListener {
 
 	private final SysJobLogService sysJobLogService;
 
-	@Async
 	@Order
 	@EventListener(SysJobLogEvent.class)
 	public void saveSysJobLog(SysJobLogEvent event) {
