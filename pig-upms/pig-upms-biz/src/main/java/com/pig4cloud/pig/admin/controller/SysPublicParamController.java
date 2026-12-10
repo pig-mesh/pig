@@ -17,6 +17,7 @@
 
 package com.pig4cloud.pig.admin.controller;
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
@@ -164,7 +165,17 @@ public class SysPublicParamController {
 	@HasPermission("sys_syspublicparam_edit")
 	public List<SysPublicParam> export(SysPublicParam param, Long[] ids) {
 		return sysPublicParamService.list(Wrappers.lambdaQuery(param)
-			.in(ArrayUtil.isNotEmpty(ids), SysPublicParam::getPublicId, CollUtil.toList(ids)));
+			.in(ArrayUtil.isNotEmpty(ids), SysPublicParam::getPublicId, CollUtil.toList(ids)))
+			.stream()
+			.map(row -> {
+				if ("SITE_ANTI_DEBUG_KEY".equalsIgnoreCase(StrUtil.trim(row.getPublicKey()))) {
+					SysPublicParam copy = BeanUtil.copyProperties(row, SysPublicParam.class);
+					copy.setPublicValue(null);
+					return copy;
+				}
+				return row;
+			})
+			.toList();
 	}
 
 	/**

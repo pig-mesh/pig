@@ -12,7 +12,7 @@
     <artifactId>pig-quartz</artifactId>
     <packaging>jar</packaging>
 
-    <description>基于quartz后台跑批定时任务模块</description>
+    <description>数据库定时任务模块</description>
 
     <dependencies>
         <!--注册中心客户端-->
@@ -89,10 +89,15 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
-        <!-- quartz 模块 -->
+        <!-- Quartz 仅用于兼容存量 Cron 表达式 -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-quartz</artifactId>
+            <groupId>org.quartz-scheduler</groupId>
+            <artifactId>quartz</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.github.kagkarlsson</groupId>
+            <artifactId>db-scheduler</artifactId>
+            <version>17.1.0</version>
         </dependency>
 
     </dependencies>

@@ -188,6 +188,7 @@ public class SysMessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMess
 			.leftJoin(SysMessageRelationEntity.class, SysMessageRelationEntity::getMsgId, SysMessageEntity::getId)
 			.eq(SysMessageRelationEntity::getUserId, SecurityUtils.getUser().getId())
 			.eq(SysMessageEntity::getSendFlag, YesNoEnum.YES.getCode())
+			.like(StrUtil.isNotBlank(sysMessage.getTitle()), SysMessageEntity::getTitle, StrUtil.trim(sysMessage.getTitle()))
 			.eq(StrUtil.isNotBlank(sysMessage.getCategory()), SysMessageEntity::getCategory, sysMessage.getCategory())
 			.eq(StrUtil.isNotBlank(sysMessage.getReadFlag()), SysMessageRelationEntity::getReadFlag,
 					sysMessage.getReadFlag())
