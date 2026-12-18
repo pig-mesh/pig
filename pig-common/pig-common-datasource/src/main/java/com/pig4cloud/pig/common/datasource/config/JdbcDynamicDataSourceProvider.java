@@ -84,9 +84,8 @@ public class JdbcDynamicDataSourceProvider extends AbstractJdbcDataSourceProvide
 
 		Map<String, DataSourceProperty> map = new HashMap<>(8);
 
-		try {
+		try (PreparedStatement pstmt = statement.getConnection().prepareStatement(properties.getQueryDsSql())) {
 			// 使用 PreparedStatement 防止 SQL 注入。
-			PreparedStatement pstmt = statement.getConnection().prepareStatement(properties.getQueryDsSql());
 			pstmt.setString(1, YesNoEnum.NO.getCode()); // del_flag参数
 
 			ResultSet rs = pstmt.executeQuery();
@@ -126,10 +125,6 @@ public class JdbcDynamicDataSourceProvider extends AbstractJdbcDataSourceProvide
 
 				map.put(name, property);
 			}
-
-			// 关闭PreparedStatement和ResultSet
-			rs.close();
-			pstmt.close();
 
 		}
 		catch (Exception e) {
