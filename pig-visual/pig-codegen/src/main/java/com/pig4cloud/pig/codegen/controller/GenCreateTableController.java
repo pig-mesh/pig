@@ -36,6 +36,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * 自动创建表管理
@@ -50,6 +51,12 @@ import java.util.List;
 @Tag(description = "create-table", name = "自动创建表管理管理")
 @SecurityRequirement(name = HttpHeaders.AUTHORIZATION)
 public class GenCreateTableController {
+
+	/** Column names are concatenated unquoted into the CREATE TABLE DDL, so only plain identifiers are allowed. */
+	private static final Pattern COLUMN_NAME_PATTERN = Pattern.compile("^[A-Za-z_][A-Za-z0-9_$]*$");
+
+	/** Column types are likewise concatenated into the DDL; allow simple type names such as {@code varchar} or {@code double precision}. */
+	private static final Pattern COLUMN_TYPE_PATTERN = Pattern.compile("^[A-Za-z]+( [A-Za-z]+)?$");
 
 	private final GenCreateTableService createTableService;
 
@@ -87,8 +94,8 @@ public class GenCreateTableController {
 	@PostMapping
 	@HasPermission("codegen_table_add")
 	public R save(@RequestBody GenCreateTableVO createTableVO) {
-		if (SqlInjectionUtils.check(createTableVO.getTableName())) {
-			log.warn("代码生成检测到非法表名，dsName: {}, tableName: {}", createTableVO.getDsName(), createTableVO.getTableName());
+		if (SqlInjectionUtils.check(createTableVO.getTableName()) || hasIllegalColumn(createTableVO)) {
+			log.warn("代码生成检测到非法表名或字段，dsName: {}, tableName: {}", createTableVO.getDsName(), createTableVO.getTableName());
 			return R.failed("非法内容");
 		}
 		AnylineDataSourceHelper.run(createTableVO.getDsName(), () -> createTableService.createTable(createTableVO));
@@ -99,6 +106,16 @@ public class GenCreateTableController {
 		createTable.setComments(createTableVO.getComments());
 		createTable.setColumnInfo(JSONUtil.toJsonStr(createTableVO.getColumnInfo()));
 		return R.ok(createTableService.saveOrUpdate(createTable));
+	}
+
+	private boolean hasIllegalColumn(GenCreateTableVO createTableVO) {
+		if (createTableVO.getColumnInfo() == null) {
+			return false;
+		}
+		return createTableVO.getColumnInfo().stream().anyMatch(column -> column == null
+				|| column.getName() == null || !COLUMN_NAME_PATTERN.matcher(column.getName()).matches()
+				|| SqlInjectionUtils.check(column.getName())
+				|| (column.getType() != null && !COLUMN_TYPE_PATTERN.matcher(column.getType().trim()).matches()));
 	}
 
 	/**
