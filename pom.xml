@@ -44,7 +44,7 @@
         <maven.compiler.version>3.14.1</maven.compiler.version>
         <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
         <spring.checkstyle.version>0.0.48</spring.checkstyle.version>
-        <git.commit.version>10.0.1</git.commit.version>
+        <git.commit.version>10.0.2</git.commit.version>
         <lombok.version>1.18.48</lombok.version>
         <swagger.fox.version>3.0.0</swagger.fox.version>
         <knife4j.version>3.0.5</knife4j.version>
