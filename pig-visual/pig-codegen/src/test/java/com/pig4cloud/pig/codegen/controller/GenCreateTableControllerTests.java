@@ -49,6 +49,25 @@ class GenCreateTableControllerTests {
 	}
 
 	@Test
+	void rejectsConstraintKeywordInColumnTypeBeforeCreatingTable() {
+		GenCreateTableService service = mock(GenCreateTableService.class);
+		GenCreateTableController controller = new GenCreateTableController(service);
+		GenCreateTableVO request = new GenCreateTableVO();
+		request.setDsName("master");
+		request.setTableName("sys_user");
+		GenCreateTableColumnVO column = new GenCreateTableColumnVO();
+		column.setName("user_name");
+		column.setType("int8 UNIQUE");
+		request.setColumnInfo(List.of(column));
+
+		R result = controller.save(request);
+
+		assertThat(result.isOk()).isFalse();
+		assertThat(result.getMsg()).isEqualTo("非法内容");
+		verifyNoInteractions(service);
+	}
+
+	@Test
 	void rejectsInjectedColumnTypeBeforeCreatingTable() {
 		GenCreateTableService service = mock(GenCreateTableService.class);
 		GenCreateTableController controller = new GenCreateTableController(service);
