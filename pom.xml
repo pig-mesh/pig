@@ -34,13 +34,13 @@
 
     <properties>
         <skipTests>true</skipTests>
-        <spring-boot.version>4.2.0</spring-boot.version>
-        <spring-cloud.version>2026.0.0</spring-cloud.version>
+        <spring-boot.version>4.2.1</spring-boot.version>
+        <spring-cloud.version>2026.0.1</spring-cloud.version>
         <spring-cloud-alibaba.version>2025.1.0.0</spring-cloud-alibaba.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
-        <spring-boot-admin.version>4.1.6</spring-boot-admin.version>
+        <spring-boot-admin.version>4.2.0</spring-boot-admin.version>
         <maven.compiler.version>3.14.1</maven.compiler.version>
         <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
         <spring.checkstyle.version>0.0.48</spring.checkstyle.version>
