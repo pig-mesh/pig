@@ -55,8 +55,8 @@ public class GenCreateTableController {
 	/** Column names are concatenated unquoted into the CREATE TABLE DDL, so only plain identifiers are allowed. */
 	private static final Pattern COLUMN_NAME_PATTERN = Pattern.compile("^[A-Za-z_][A-Za-z0-9_$]*$");
 
-	/** Column types are likewise concatenated into the DDL; allow simple type names such as {@code varchar} or {@code double precision}. */
-	private static final Pattern COLUMN_TYPE_PATTERN = Pattern.compile("^[A-Za-z]+( [A-Za-z]+)?$");
+	/** Column types are likewise concatenated into the DDL; allow simple type names such as {@code varchar}, {@code int8} or {@code double precision}. */
+	private static final Pattern COLUMN_TYPE_PATTERN = Pattern.compile("^[A-Za-z][A-Za-z0-9]*( [A-Za-z][A-Za-z0-9]*)?$");
 
 	private final GenCreateTableService createTableService;
 
