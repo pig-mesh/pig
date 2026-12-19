@@ -1,5 +1,5 @@
 <p align="center">
- <img src="https://img.shields.io/badge/Pig-6.2.1-success.svg" alt="Pig">
+ <img src="https://img.shields.io/badge/Pig-4.2.2-success.svg" alt="Pig">
  <img src="https://img.shields.io/badge/Spring%20Cloud-2026.0.1-blue.svg" alt="Spring Cloud">
  <img src="https://img.shields.io/badge/Spring%20Boot-4.2.1-blue.svg" alt="Spring Boot">
  <img src="https://img.shields.io/badge/Vue-3.5.45-blue.svg" alt="Vue">
@@ -63,7 +63,7 @@ docker compose -f docker-compose-boot.yml build && docker compose -f docker-comp
 
 | 依赖 | 版本 |
 | --- | --- |
-| Pig | 6.2.1 |
+| Pig | 4.2.2 |
 | JDK | 17+ |
 | Spring Boot | 4.2.1 |
 | Spring Cloud | 2026.0.1 |
