@@ -17,18 +17,32 @@
 
 package com.pig4cloud.pig.common.data.util;
 
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * 前端排序字段校验。仅接受字段名或表别名限定的字段名，不接受 SQL 表达式。
+ * 校验表名和字段名。只有排序字段允许表别名前缀。
  * <p>
- * 本工具只校验字段格式，业务层仍需限制允许排序的字段。
+ * 业务层仍需限制允许操作的表和字段。
  */
 public final class SqlSortUtils {
 
-	private static final Pattern SORT_COLUMN = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)?");
+	private static final String IDENTIFIER_REGEX = "[A-Za-z_][A-Za-z0-9_]*";
+
+	private static final Pattern IDENTIFIER = Pattern.compile(IDENTIFIER_REGEX);
+
+	private static final Pattern SORT_COLUMN = Pattern.compile(IDENTIFIER_REGEX + "(?:\\." + IDENTIFIER_REGEX + ")?");
 
 	private SqlSortUtils() {
+	}
+
+	/**
+	 * 校验建表时使用的单个标识符，不允许表别名前缀。
+	 * @param name 待校验的表名或字段名
+	 * @return 名称符合标识符规则时返回 {@code true}，为空或不合法时返回 {@code false}
+	 */
+	public static boolean isValidIdentifier(String name) {
+		return Objects.nonNull(name) && IDENTIFIER.matcher(name).matches();
 	}
 
 	/**

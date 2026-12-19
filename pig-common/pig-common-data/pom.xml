@@ -24,7 +24,7 @@
     <parent>
         <groupId>com.pig4cloud</groupId>
         <artifactId>pig-common</artifactId>
-        <version>6.2.1</version>
+        <version>4.2.2</version>
     </parent>
 
     <artifactId>pig-common-data</artifactId>
@@ -53,6 +53,12 @@
         <dependency>
             <groupId>com.github.yulichang</groupId>
             <artifactId>mybatis-plus-join-boot-starter</artifactId>
+        </dependency>
+        <!-- 测试与业务模块相同的联表自动配置 -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
+            <scope>test</scope>
         </dependency>
         <!-- druid 连接池 -->
         <dependency>

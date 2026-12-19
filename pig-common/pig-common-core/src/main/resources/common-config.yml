@@ -17,6 +17,8 @@ jasypt:
   encryptor:
     algorithm: PBEWithMD5AndDES
     iv-generator-classname: org.jasypt.iv.NoIvGenerator
+    # 保持 Jasypt 6 之前的迭代次数，兼容已有配置和数据源密码
+    key-obtention-iterations: 1000
 
 # 关闭连表插件的banner
 mybatis-plus-join:
