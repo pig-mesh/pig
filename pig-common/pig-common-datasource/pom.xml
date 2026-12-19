@@ -23,8 +23,8 @@
         </dependency>
         <!--数据源密码加解密，运行时由启动模块提供-->
         <dependency>
-            <groupId>com.pig4cloud</groupId>
-            <artifactId>pig-common-jasypt</artifactId>
+            <groupId>com.github.ulisesbocchio</groupId>
+            <artifactId>jasypt-spring-boot-starter</artifactId>
             <scope>provided</scope>
         </dependency>
         <!--mybatis-->
