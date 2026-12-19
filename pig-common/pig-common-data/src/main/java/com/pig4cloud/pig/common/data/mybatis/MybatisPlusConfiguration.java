@@ -31,7 +31,6 @@ import org.apache.ibatis.mapping.VendorDatabaseIdProvider;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
@@ -85,7 +84,7 @@ public class MybatisPlusConfiguration implements WebMvcConfigurer {
 
 	/**
 	 * 容器内存在非 {@link Primary} 自定义 {@link ISqlInjector} 时，
-	 * 包装该注入器以保留其自定义方法，同时补充兼容 MyBatis-Plus 3.5.19 的联表能力。
+	 * 包装自定义方法列表。默认注入器由 MybatisPlusJoinAutoConfiguration 注册。
 	 *
 	 * @param sqlInjector 应用注册的自定义 {@link ISqlInjector}
 	 * @return 包装后的联表 SQL 注入器
@@ -97,20 +96,6 @@ public class MybatisPlusConfiguration implements WebMvcConfigurer {
 	@ConditionalOnSingleCandidate(DataSource.class)
 	public JoinSqlInjector joinSqlInjector(ISqlInjector sqlInjector) {
 		return new JoinSqlInjector(sqlInjector);
-	}
-
-	/**
-	 * 容器内无自定义 {@link ISqlInjector} 时，
-	 * 注册兼容 MyBatis-Plus 3.5.19 的默认联表 SQL 注入器。
-	 *
-	 * @return 默认联表 SQL 注入器
-	 */
-	@Bean
-	@Primary
-	@ConditionalOnMissingBean(ISqlInjector.class)
-	@ConditionalOnSingleCandidate(DataSource.class)
-	public JoinSqlInjector joinSqlInjectorOnMissing() {
-		return new JoinSqlInjector();
 	}
 
 	/**
