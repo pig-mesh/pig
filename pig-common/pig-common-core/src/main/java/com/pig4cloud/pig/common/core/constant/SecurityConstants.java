@@ -39,9 +39,32 @@ public interface SecurityConstants {
 	String REFRESH_TOKEN = "refresh_token";
 
 	/**
-	 * 验证码有效期
+	 * @deprecated 请按场景读取短信或图形验证码有效期。
 	 */
+	@Deprecated
 	int CODE_TIME = 60;
+
+	/** 短信重发间隔（秒），与客户端倒计时一致。 */
+	int SMS_RESEND_INTERVAL = 60;
+
+	/** 短信验证码有效期（秒）。 */
+	String SMS_CODE_TIME_KEY = "SMS_CODE_TIME";
+
+	int SMS_CODE_TIME = 300;
+
+	/** 图形验证码有效期（秒）。 */
+	String IMAGE_CODE_TIME_KEY = "IMAGE_CODE_TIME";
+
+	int IMAGE_CODE_TIME = 60;
+
+	/** 同一 IP 的短信发送限制时间（秒）和次数。 */
+	String IP_SEND_LIMIT_TIME_KEY = "IP_SEND_LIMIT_TIME";
+
+	int IP_SEND_LIMIT_TIME = 60;
+
+	String SMS_IP_LIMIT_TIMES_KEY = "SMS_IP_LIMIT_TIMES";
+
+	int SMS_IP_LIMIT_TIMES = 5;
 
 	/**
 	 * 验证码长度

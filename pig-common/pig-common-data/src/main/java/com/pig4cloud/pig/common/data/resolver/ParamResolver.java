@@ -83,6 +83,27 @@ public class ParamResolver {
 		return checkAndGet(key, String.class, defaultVal);
 	}
 
+	/**
+	 * 读取正整数类型的公共参数。
+	 * @param key 公共参数键
+	 * @param defaultVal 参数缺失、非正整数或超出 {@code int} 范围时使用的默认值
+	 * @return 解析得到的正整数或 {@code defaultVal}
+	 * @throws IllegalArgumentException 如果参数键为空或仅包含空白字符
+	 */
+	public int getPositiveInt(String key, int defaultVal) {
+		String value = getStr(key);
+		if (StrUtil.isBlank(value)) {
+			return defaultVal;
+		}
+		try {
+			int number = Integer.parseInt(StrUtil.trim(value));
+			return number > 0 ? number : defaultVal;
+		}
+		catch (NumberFormatException ex) {
+			return defaultVal;
+		}
+	}
+
 	private <T> T checkAndGet(String key, Class<T> clazz, T... defaultVal) {
 		// 校验入参是否合法
 		if (StrUtil.isBlank(key) || defaultVal.length > 1) {
