@@ -16,16 +16,17 @@ package com.pig4cloud.pig.codegen.controller;
  *  Author: luolin (766488893@qq.com)
  */
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.core.toolkit.sql.SqlInjectionUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.pig4cloud.pig.codegen.entity.GenCreateTable;
 import com.pig4cloud.pig.codegen.service.GenCreateTableService;
 import com.pig4cloud.pig.codegen.util.AnylineDataSourceHelper;
 import com.pig4cloud.pig.codegen.util.vo.GenCreateTableVO;
 import com.pig4cloud.pig.common.core.util.R;
+import com.pig4cloud.pig.common.data.util.SqlSortUtils;
 import com.pig4cloud.pig.common.security.annotation.HasPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -36,6 +37,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 自动创建表管理
@@ -87,8 +89,11 @@ public class GenCreateTableController {
 	@PostMapping
 	@HasPermission("codegen_table_add")
 	public R save(@RequestBody GenCreateTableVO createTableVO) {
-		if (SqlInjectionUtils.check(createTableVO.getTableName())) {
-			log.warn("代码生成检测到非法表名，dsName: {}, tableName: {}", createTableVO.getDsName(), createTableVO.getTableName());
+		if (!SqlSortUtils.isValidIdentifier(createTableVO.getTableName())
+				|| CollUtil.isEmpty(createTableVO.getColumnInfo())
+				|| createTableVO.getColumnInfo().stream()
+					.anyMatch(column -> Objects.isNull(column) || !SqlSortUtils.isValidIdentifier(column.getName()))) {
+			log.warn("代码生成检测到非法表名或字段名");
 			return R.failed("非法内容");
 		}
 		AnylineDataSourceHelper.run(createTableVO.getDsName(), () -> createTableService.createTable(createTableVO));

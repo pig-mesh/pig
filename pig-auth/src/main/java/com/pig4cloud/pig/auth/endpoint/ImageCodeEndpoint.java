@@ -8,6 +8,7 @@ import com.pig4cloud.pig.common.core.constant.SecurityConstants;
 import com.pig4cloud.pig.common.core.util.R;
 import com.pig4cloud.pig.common.core.util.SpringContextHolder;
 import com.pig4cloud.pig.common.data.cache.RedisUtils;
+import com.pig4cloud.pig.common.data.resolver.ParamResolver;
 import io.springboot.captcha.ArithmeticCaptcha;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -48,7 +49,8 @@ public class ImageCodeEndpoint {
 			return;
 		}
 
-		RedisUtils.set(CacheConstants.IMAGE_CODE_KEY + randomStr, result, SecurityConstants.CODE_TIME);
+		RedisUtils.set(CacheConstants.IMAGE_CODE_KEY + randomStr, result,
+				ParamResolver.getPositiveInt(SecurityConstants.IMAGE_CODE_TIME_KEY, SecurityConstants.IMAGE_CODE_TIME));
 		// 转换流信息写出
 		captcha.out(response.getOutputStream());
 	}

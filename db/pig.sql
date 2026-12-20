@@ -707,6 +707,10 @@ INSERT INTO `sys_public_param` VALUES (26, '隐私提示', 'SITE_PRIVACY_TIP', '
 INSERT INTO `sys_public_param` VALUES (27, '密码过期天数', 'PASSWORD_EXPIRE_DAYS', '90', '0', NULL, 'admin', 'admin', '2026-03-28 00:00:00', NULL, '2', '0', '0');
 INSERT INTO `sys_public_param` VALUES (28, '登录失败锁定次数', 'LOGIN_ERROR_TIMES', '5', '0', NULL, 'admin', 'admin', '2026-03-28 00:00:00', NULL, '2', '0', '0');
 INSERT INTO `sys_public_param` VALUES (29, '密码规则预设', 'SITE_PASSWORD_RULE', 'letterNumber', '0', NULL, 'admin', 'admin', '2026-03-28 00:00:00', NULL, '2', '1', '0');
+INSERT INTO `sys_public_param` VALUES (30, '短信验证码有效期（秒）', 'SMS_CODE_TIME', '300', '0', NULL, 'admin', 'admin', '2026-12-16 00:00:00', NULL, '2', '0', '0');
+INSERT INTO `sys_public_param` VALUES (31, '图形验证码有效期（秒）', 'IMAGE_CODE_TIME', '60', '0', NULL, 'admin', 'admin', '2026-12-16 00:00:00', NULL, '2', '0', '0');
+INSERT INTO `sys_public_param` VALUES (32, 'IP 发送限制时间（秒）', 'IP_SEND_LIMIT_TIME', '60', '0', NULL, 'admin', 'admin', '2026-12-16 00:00:00', NULL, '2', '0', '0');
+INSERT INTO `sys_public_param` VALUES (33, 'IP 发送限制次数', 'SMS_IP_LIMIT_TIMES', '5', '0', NULL, 'admin', 'admin', '2026-12-16 00:00:00', NULL, '2', '0', '0');
 COMMIT;
 
 -- ----------------------------

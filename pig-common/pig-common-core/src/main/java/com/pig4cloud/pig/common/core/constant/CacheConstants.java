@@ -24,6 +24,9 @@ public interface CacheConstants {
 	/** 短信验证码独立缓存，后接登录类型与手机号。 */
 	String SMS_CODE_KEY = "SMS_CODE_KEY:";
 
+	/** 验证码被消费后仍保留的短信重发限制。 */
+	String SMS_RESEND_KEY = "SMS_RESEND_KEY:";
+
 	/**
 	 * 菜单信息缓存
 	 */

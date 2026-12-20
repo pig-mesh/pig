@@ -4,6 +4,7 @@ import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.IoUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.mail.JakartaMailUtil;
@@ -15,7 +16,6 @@ import cn.hutool.extra.template.TemplateUtil;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.core.toolkit.StringPool;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
@@ -291,10 +291,12 @@ public class SysMessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMess
 		String clientIp = WebUtils.getIP();
 		String ipLimitKey = CacheConstants.DEFAULT_CODE_KEY + "IP_LIMIT:" + clientIp;
 		if (StrUtil.isNotBlank(clientIp)) {
-			Long maxTimes = ParamResolver.getLong("SMS_IP_LIMIT_TIMES", 5L);
+			int maxTimes = ParamResolver.getPositiveInt(SecurityConstants.SMS_IP_LIMIT_TIMES_KEY,
+					SecurityConstants.SMS_IP_LIMIT_TIMES);
+			int limitTime = ParamResolver.getPositiveInt(SecurityConstants.IP_SEND_LIMIT_TIME_KEY,
+					SecurityConstants.IP_SEND_LIMIT_TIME);
 			Long ipSendTimes = RedisUtils.increment(ipLimitKey, 1L);
-			// 设置过期时间
-			RedisUtils.expire(ipLimitKey, SecurityConstants.CODE_TIME);
+			RedisUtils.expire(ipLimitKey, limitTime);
 
 			if (ipSendTimes > maxTimes) {
 				log.info("IP发送验证码过于频繁:{}, 已发送{}次", clientIp, ipSendTimes);
@@ -315,25 +317,38 @@ public class SysMessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMess
 			return R.failed(Boolean.FALSE, MsgUtils.getMessage(UpmsErrorCodes.SYS_APP_PHONE_UNREGISTERED, mobile));
 		}
 
-		String codeObj = RedisUtils
-			.get(CacheConstants.SMS_CODE_KEY + LoginTypeEnum.SMS.getType() + StringPool.AT + mobile);
-
-		if (StrUtil.isNotBlank(codeObj)) {
-			log.info("手机号验证码未过期:{}，{}", mobile, codeObj);
+		String mobileKey = LoginTypeEnum.SMS.getType() + StrUtil.AT + mobile;
+		String resendKey = CacheConstants.SMS_RESEND_KEY + mobileKey;
+		String lockValue = IdUtil.fastSimpleUUID();
+		if (!RedisUtils.getLock(resendKey, lockValue, SecurityConstants.SMS_RESEND_INTERVAL)) {
 			return R.failed(Boolean.FALSE, MsgUtils.getMessage(UpmsErrorCodes.SYS_APP_SMS_OFTEN));
 		}
 
-		String code = RandomUtil.randomNumbers(Integer.parseInt(SecurityConstants.CODE_SIZE));
-		log.info("手机号生成验证码成功:{},{}", mobile, code);
-		RedisUtils.set(CacheConstants.SMS_CODE_KEY + LoginTypeEnum.SMS.getType() + StringPool.AT + mobile, code,
-				SecurityConstants.CODE_TIME);
+		int codeTime;
+		String code;
+		R<Boolean> result;
+		try {
+			codeTime = ParamResolver.getPositiveInt(SecurityConstants.SMS_CODE_TIME_KEY, SecurityConstants.SMS_CODE_TIME);
+			code = RandomUtil.randomNumbers(Integer.parseInt(SecurityConstants.CODE_SIZE));
+			result = sendSms(MessageSmsDTO.builder()
+				.mobile(mobile)
+				.biz(SmsBizCodeEnum.SMS_NORMAL_CODE.getCode())
+				.param(code)
+				.build());
+		}
+		catch (RuntimeException ex) {
+			RedisUtils.releaseLock(resendKey, lockValue);
+			throw ex;
+		}
 
-		// 发送
-		return this.sendSms(MessageSmsDTO.builder()
-			.mobile(mobile)
-			.biz(SmsBizCodeEnum.SMS_NORMAL_CODE.getCode())
-			.param(code)
-			.build());
+		// 异步发送请求被接受后再替换旧码。提交失败时只解除本次重发限制。
+		if (Objects.nonNull(result) && result.isOk()) {
+			RedisUtils.set(CacheConstants.SMS_CODE_KEY + mobileKey, code, codeTime);
+		}
+		else {
+			RedisUtils.releaseLock(resendKey, lockValue);
+		}
+		return result;
 	}
 
 	/**

@@ -13,7 +13,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
@@ -35,6 +37,8 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class LoginCaptchaSecurityTests {
+
+	private final ConcurrentMapCacheManager params = new ConcurrentMapCacheManager(CacheConstants.PARAMS_DETAILS);
 
 	private final Map<String, Object> cache = new HashMap<>();
 
@@ -64,6 +68,8 @@ class LoginCaptchaSecurityTests {
 		}).when(values).set(anyString(), any(), anyLong(), any(TimeUnit.class));
 		DefaultListableBeanFactory factory = new DefaultListableBeanFactory();
 		factory.registerSingleton("redisTemplate", redis);
+		params.getCache(CacheConstants.PARAMS_DETAILS).put("IMAGE_CODE_TIME", "45");
+		factory.registerSingleton("cacheManager", params);
 		StaticMessageSource messages = new StaticMessageSource();
 		messages.setUseCodeAsDefaultMessage(true);
 		factory.registerSingleton("pigMessageSource", messages);
@@ -77,6 +83,14 @@ class LoginCaptchaSecurityTests {
 		SecurityContextHolder.clearContext();
 		new SpringContextHolder().postProcessBeanFactory(null);
 		SpringContextHolder.clearHolder();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "0", "-1", "invalid", "2147483648" })
+	void invalidImageCodeTimeFallsBackToOneMinute(String value) throws Exception {
+		params.getCache(CacheConstants.PARAMS_DETAILS).put("IMAGE_CODE_TIME", value);
+		new ImageCodeEndpoint().image("image-test", response);
+		verify(values).set(eq(CacheConstants.IMAGE_CODE_KEY + "image-test"), anyString(), eq(60L), eq(TimeUnit.SECONDS));
 	}
 
 	static Stream<Arguments> validCases() {
@@ -94,7 +108,8 @@ class LoginCaptchaSecurityTests {
 			request.setParameter("grant_type", "password");
 			request.setParameter("randomStr", "image-test");
 			new ImageCodeEndpoint().image("image-test", response);
-			key = "IMAGE_CODE_KEY:" + "image-test";
+			key = CacheConstants.IMAGE_CODE_KEY + "image-test";
+			verify(values).set(eq(key), anyString(), eq(45L), eq(TimeUnit.SECONDS));
 		}
 		else {
 			request.setParameter("grant_type", "mobile");
