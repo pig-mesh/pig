@@ -63,6 +63,7 @@ public class GenCreateTableController {
 	 */
 	@Operation(summary = "分页查询", description = "分页查询")
 	@GetMapping("/page")
+	@HasPermission("codegen_createtable_view")
 	public R getPage(Page page, @ModelAttribute GenCreateTable createTable,
 			@RequestParam(required = false) String[] queryTime) {
 		QueryWrapper<GenCreateTable> query = Wrappers.query(createTable);
@@ -76,6 +77,7 @@ public class GenCreateTableController {
 	 */
 	@Operation(summary = "通过id查询", description = "通过id查询")
 	@GetMapping("/{id}")
+	@HasPermission("codegen_createtable_view")
 	public R getById(@PathVariable("id") Long id) {
 		return R.ok(createTableService.getById(id));
 	}
@@ -113,7 +115,7 @@ public class GenCreateTableController {
 	 */
 	@Operation(summary = "修改自动创建表管理", description = "修改自动创建表管理")
 	@PutMapping
-	@HasPermission("codegen_table_add")
+	@HasPermission("codegen_createtable_edit")
 	public R updateById(@RequestBody GenCreateTable createTable) {
 		return R.ok(createTableService.updateById(createTable));
 	}
@@ -125,7 +127,7 @@ public class GenCreateTableController {
 	 */
 	@Operation(summary = "通过id删除自动创建表管理", description = "通过id删除自动创建表管理")
 	@DeleteMapping("/{id}")
-	@HasPermission("codegen_table_add")
+	@HasPermission("codegen_createtable_del")
 	public R removeById(@PathVariable Long id) {
 		return R.ok(createTableService.removeById(id));
 	}
@@ -135,6 +137,7 @@ public class GenCreateTableController {
 	 * @return R
 	 */
 	@GetMapping("/list")
+	@HasPermission("codegen_createtable_view")
 	public R list() {
 		return R.ok(createTableService.list());
 	}
@@ -146,7 +149,7 @@ public class GenCreateTableController {
 	 */
 	@Operation(summary = "通过ids删除", description = "通过ids删除")
 	@DeleteMapping
-	@HasPermission("codegen_table_add")
+	@HasPermission("codegen_createtable_del")
 	public R removeById(@RequestBody List<Long> ids) {
 		return R.ok(createTableService.removeByIds(ids));
 	}
