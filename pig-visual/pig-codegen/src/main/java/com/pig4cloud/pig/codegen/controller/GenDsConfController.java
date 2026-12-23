@@ -28,6 +28,7 @@ import com.pig4cloud.pig.codegen.entity.GenDatasourceConf;
 import com.pig4cloud.pig.codegen.service.GenDatasourceConfService;
 import com.pig4cloud.pig.common.core.util.R;
 import com.pig4cloud.pig.common.core.util.SpringContextHolder;
+import com.pig4cloud.pig.common.security.annotation.HasPermission;
 import com.pig4cloud.pig.common.xss.core.XssCleanIgnore;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -58,6 +59,7 @@ public class GenDsConfController {
 	 * @return
 	 */
 	@GetMapping("/page")
+	@HasPermission("codegen_dsconf_view")
 	public R getSysDatasourceConfPage(Page page, GenDatasourceConf datasourceConf) {
 		return R.ok(datasourceConfService.page(page,
 				Wrappers.<GenDatasourceConf>lambdaQuery()
@@ -70,6 +72,7 @@ public class GenDsConfController {
 	 * @return
 	 */
 	@GetMapping("/list")
+	@HasPermission("codegen_dsconf_view")
 	public R list() {
 		return R.ok(datasourceConfService.list());
 	}
@@ -79,6 +82,7 @@ public class GenDsConfController {
 	 * @return R 包含各数据源类型（dsType）与其 AnyLine 解析插件是否已加载（true/false）的映射
 	 */
 	@GetMapping("/parser-plugins")
+	@HasPermission("codegen_dsconf_view")
 	public R parserPlugins() {
 		return R.ok(datasourceConfService.listParserPlugins());
 	}
@@ -89,6 +93,7 @@ public class GenDsConfController {
 	 * @return R
 	 */
 	@GetMapping("/{id}")
+	@HasPermission("codegen_dsconf_view")
 	public R getById(@PathVariable("id") Long id) {
 		return R.ok(datasourceConfService.getById(id));
 	}
@@ -99,6 +104,7 @@ public class GenDsConfController {
 	 * @return R
 	 */
 	@PostMapping
+	@HasPermission("codegen_dsconf_add")
 	@XssCleanIgnore
 	public R save(@RequestBody GenDatasourceConf datasourceConf) {
 		return R.ok(datasourceConfService.saveDsByEnc(datasourceConf));
@@ -110,6 +116,7 @@ public class GenDsConfController {
 	 * @return R
 	 */
 	@PutMapping
+	@HasPermission("codegen_dsconf_edit")
 	@XssCleanIgnore
 	public R updateById(@RequestBody GenDatasourceConf conf) {
 		return R.ok(datasourceConfService.updateDsByEnc(conf));
@@ -121,6 +128,7 @@ public class GenDsConfController {
 	 * @return R
 	 */
 	@DeleteMapping
+	@HasPermission("codegen_dsconf_del")
 	public R removeById(@RequestBody Long[] ids) {
 		return R.ok(datasourceConfService.removeByDsId(ids));
 	}
@@ -131,6 +139,7 @@ public class GenDsConfController {
 	 */
 	@SneakyThrows
 	@GetMapping("/doc")
+	@HasPermission("codegen_dsconf_export")
 	public void generatorDoc(String dsName, HttpServletResponse response) {
 		// 设置指定的数据源
 		DynamicRoutingDataSource dynamicRoutingDataSource = SpringContextHolder.getBean(DynamicRoutingDataSource.class);
