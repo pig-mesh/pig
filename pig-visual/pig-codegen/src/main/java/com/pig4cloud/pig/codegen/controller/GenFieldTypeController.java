@@ -26,6 +26,7 @@ import com.pig4cloud.pig.codegen.service.GenFieldTypeService;
 import com.pig4cloud.pig.common.core.util.R;
 import com.pig4cloud.pig.common.excel.annotation.ResponseExcel;
 import com.pig4cloud.pig.common.log.annotation.SysLog;
+import com.pig4cloud.pig.common.security.annotation.HasPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -58,6 +59,7 @@ public class GenFieldTypeController {
 	 */
 	@Operation(summary = "分页查询", description = "分页查询")
 	@GetMapping("/page")
+	@HasPermission("codegen_fieldtype_view")
 	public R getFieldTypePage(Page page, GenFieldType fieldType) {
 		return R.ok(fieldTypeService.page(page,
 				Wrappers.<GenFieldType>lambdaQuery()
@@ -67,6 +69,7 @@ public class GenFieldTypeController {
 
 	@Operation(summary = "查询列表", description = "查询列表")
 	@GetMapping("/list")
+	@HasPermission("codegen_fieldtype_view")
 	public R list(GenFieldType fieldType) {
 		return R.ok(fieldTypeService.list(Wrappers.query(fieldType)));
 	}
@@ -78,11 +81,13 @@ public class GenFieldTypeController {
 	 */
 	@Operation(summary = "通过id查询", description = "通过id查询")
 	@GetMapping("/details/{id}")
+	@HasPermission("codegen_fieldtype_view")
 	public R getById(@PathVariable("id") Long id) {
 		return R.ok(fieldTypeService.getById(id));
 	}
 
 	@GetMapping("/details")
+	@HasPermission("codegen_fieldtype_view")
 	public R getDetails(GenFieldType query) {
 		return R.ok(fieldTypeService.getOne(Wrappers.query(query), false));
 	}
@@ -95,6 +100,7 @@ public class GenFieldTypeController {
 	@Operation(summary = "新增列属性", description = "新增列属性")
 	@SysLog("新增列属性")
 	@PostMapping
+	@HasPermission("codegen_fieldtype_add")
 	public R save(@RequestBody GenFieldType fieldType) {
 		return R.ok(fieldTypeService.save(fieldType));
 	}
@@ -107,6 +113,7 @@ public class GenFieldTypeController {
 	@Operation(summary = "修改列属性", description = "修改列属性")
 	@SysLog("修改列属性")
 	@PutMapping
+	@HasPermission("codegen_fieldtype_edit")
 	public R updateById(@RequestBody GenFieldType fieldType) {
 		return R.ok(fieldTypeService.updateById(fieldType));
 	}
@@ -119,6 +126,7 @@ public class GenFieldTypeController {
 	@Operation(summary = "通过id删除列属性", description = "通过id删除列属性")
 	@SysLog("通过id删除列属性")
 	@DeleteMapping
+	@HasPermission("codegen_fieldtype_del")
 	public R removeById(@RequestBody Long[] ids) {
 		return R.ok(fieldTypeService.removeBatchByIds(CollUtil.toList(ids)));
 	}
@@ -130,6 +138,7 @@ public class GenFieldTypeController {
 	 */
 	@ResponseExcel
 	@GetMapping("/export")
+	@HasPermission("codegen_fieldtype_export")
 	public List<GenFieldType> export(GenFieldType fieldType) {
 		return fieldTypeService.list(Wrappers.query(fieldType));
 	}
