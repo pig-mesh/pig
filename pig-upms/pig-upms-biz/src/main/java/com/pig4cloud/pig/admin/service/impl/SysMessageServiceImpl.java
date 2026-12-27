@@ -84,6 +84,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -481,7 +482,7 @@ public class SysMessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMess
 		SysLogDTO sysLog = SysLogUtils.getSysLog();
 		Long start = System.currentTimeMillis();
 		alarm.senderAsync(request,
-				MessageType.valueOf(String.format("%s_%s", supplier, messageHookDTO.getMessageType()).toUpperCase()),
+				MessageType.valueOf(String.format("%s_%s", supplier, messageHookDTO.getMessageType()).toUpperCase(Locale.ROOT)),
 				response -> {
 					log.info("发送Hook结果:{}", response);
 					sysLog.setTitle(String.format("发送Hook %s", messageHookDTO.getBizCode()));
