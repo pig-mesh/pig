@@ -16,6 +16,8 @@
 
 package com.pig4cloud.pig.common.xss.utils;
 
+import java.util.Locale;
+
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Attribute;
 import org.jsoup.nodes.Element;
@@ -104,7 +106,7 @@ public class XssUtil {
 			// 不允许 javascript 开头的 src 和 href
 			if ("src".equalsIgnoreCase(attr.getKey()) || "href".equalsIgnoreCase(attr.getKey())) {
 				String value = attr.getValue();
-				if (StringUtils.hasText(value) && value.toLowerCase().startsWith("javascript")) {
+				if (StringUtils.hasText(value) && value.toLowerCase(Locale.ROOT).startsWith("javascript")) {
 					return false;
 				}
 			}
