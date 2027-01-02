@@ -19,6 +19,10 @@ public interface UpmsErrorCodes {
 
 	String SYS_USER_NEW_PASSWORD_EMPTY = "sys.user.newPassword.empty";
 
+	String SYS_USER_NEW_PASSWORD_LENGTH = "sys.user.newPassword.length";
+
+	String SYS_USER_NEW_PASSWORD_MISMATCH = "sys.user.newPassword.mismatch";
+
 	String SYS_USER_UNBIND_TYPE_NOT_FOUND = "sys.user.unbind.type.notFound";
 
 	String SYS_USER_PASSWORD_MISMATCH = "sys.user.password.mismatch";

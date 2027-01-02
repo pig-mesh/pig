@@ -77,6 +77,10 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 
 	private static final PasswordEncoder ENCODER = new BCryptPasswordEncoder();
 
+	private static final int NEW_PASSWORD_MIN_LENGTH = 10;
+
+	private static final int NEW_PASSWORD_MAX_LENGTH = 12;
+
 	private final SysMenuService sysMenuService;
 
 	private final SysRoleService sysRoleService;
@@ -586,8 +590,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 			return R.failed(MsgUtils.getMessage(UpmsErrorCodes.SYS_USER_UPDATE_PASSWORDERROR));
 		}
 
-		if (StrUtil.isEmpty(userDto.getNewpassword1())) {
-			return R.failed(MsgUtils.getMessage(UpmsErrorCodes.SYS_USER_NEW_PASSWORD_EMPTY));
+		R<Boolean> validation = validateNewPassword(userDto.getNewpassword1(), userDto.getNewpassword2());
+		if (!validation.isOk()) {
+			return validation;
 		}
 		String password = ENCODER.encode(userDto.getNewpassword1());
 
@@ -666,6 +671,10 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 		}
 
 		// 新密码校验
+		R<Boolean> validation = validateNewPassword(userDto.getNewpassword1(), userDto.getNewpassword2());
+		if (!validation.isOk()) {
+			return validation;
+		}
 		if (StrUtil.equals(userDto.getPassword(), userDto.getNewpassword1())) {
 			return R.failed(MsgUtils.getMessage(UpmsErrorCodes.SYS_USER_PASSWORD_SAME));
 		}
@@ -696,6 +705,11 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 			return R.failed(MsgUtils.getMessage(UpmsErrorCodes.SYS_APP_SMS_ERROR));
 		}
 
+		R<Boolean> validation = validateNewPassword(userDto.getNewpassword1(), userDto.getNewpassword2());
+		if (!validation.isOk()) {
+			return validation;
+		}
+
 		String username = lambdaQuery().select(SysUser::getUsername)
 			.eq(SysUser::getPhone, userDto.getPhone())
 			.one()
@@ -710,6 +724,20 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 			.eq(SysUser::getPhone, userDto.getPhone()));
 		cacheManager.getCache(CacheConstants.USER_DETAILS).evict(username);
 
+		return R.ok();
+	}
+
+	private R<Boolean> validateNewPassword(String newPassword, String confirmation) {
+		if (StrUtil.isBlank(newPassword)) {
+			return R.failed(MsgUtils.getMessage(UpmsErrorCodes.SYS_USER_NEW_PASSWORD_EMPTY));
+		}
+		if (newPassword.length() < NEW_PASSWORD_MIN_LENGTH || newPassword.length() > NEW_PASSWORD_MAX_LENGTH) {
+			return R.failed(MsgUtils.getMessage(UpmsErrorCodes.SYS_USER_NEW_PASSWORD_LENGTH, NEW_PASSWORD_MIN_LENGTH,
+					NEW_PASSWORD_MAX_LENGTH));
+		}
+		if (!newPassword.equals(confirmation)) {
+			return R.failed(MsgUtils.getMessage(UpmsErrorCodes.SYS_USER_NEW_PASSWORD_MISMATCH));
+		}
 		return R.ok();
 	}
 

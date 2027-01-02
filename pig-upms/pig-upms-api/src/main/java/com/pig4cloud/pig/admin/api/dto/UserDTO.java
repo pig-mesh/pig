@@ -19,10 +19,12 @@
 
 package com.pig4cloud.pig.admin.api.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.pig4cloud.pig.admin.api.entity.SysUser;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
 import java.util.List;
 
@@ -62,7 +64,17 @@ public class UserDTO extends SysUser {
 	 * 新密码
 	 */
 	@Schema(description = "新密码")
+	@JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+	@ToString.Exclude
 	private String newpassword1;
+
+	/**
+	 * 确认新密码
+	 */
+	@Schema(description = "确认新密码")
+	@JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+	@ToString.Exclude
+	private String newpassword2;
 
 	/**
 	 * 验证码
