@@ -1,6 +1,8 @@
 package com.pig4cloud.pig.admin.api.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
+import lombok.ToString;
 
 /**
  * 注册用户 DTO
@@ -22,9 +24,18 @@ public class RegisterUserDTO {
 	private String password;
 
 	/**
-	 * 新密码1
+	 * 新密码
 	 */
+	@JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+	@ToString.Exclude
 	private String newpassword1;
+
+	/**
+	 * 确认新密码
+	 */
+	@JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+	@ToString.Exclude
+	private String newpassword2;
 
 	/**
 	 * 电话
